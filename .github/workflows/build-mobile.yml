@@ -1,0 +1,123 @@
+name: Build BMC Mobile Apps (Android & iOS)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Release APK
+        working-directory: android_fatigue_sync
+        run: gradle assembleRelease --no-daemon
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p dist-android
+          cp android_fatigue_sync/app/build/outputs/apk/release/app-release.apk dist-android/BMCFatigueSync.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BMCFatigueSync-Android
+          path: dist-android/BMCFatigueSync.apk
+
+  build-ios:
+    name: Build iOS IPA
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios_fatigue_sync
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        working-directory: ios_fatigue_sync
+        run: |
+          xcodebuild \
+            -project BMCFatigueSync.xcodeproj \
+            -scheme BMCFatigueSync \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        working-directory: ios_fatigue_sync
+        run: |
+          mkdir -p build/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/BMCFatigueSync.app build/Payload/
+          cd build
+          zip -r BMCFatigueSync.ipa Payload
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BMCFatigueSync-iOS
+          path: ios_fatigue_sync/build/BMCFatigueSync.ipa
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [ build-android, build-ios ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: BMCFatigueSync-Android
+          path: release-assets
+
+      - name: Download iOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: BMCFatigueSync-iOS
+          path: release-assets
+
+      - name: Create or update v1.3.0 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.3.0"
+          NOTES="## BMC Fatigue Sync v1.3.0 (Android & iOS)
+
+          Base project dari **Team IT KBU**, dikembangkan ulang untuk **BMC Project**.
+
+          ### Link Download Aplikasi
+          - **Android (APK):** \`BMCFatigueSync.apk\` (Android 8+ dengan Google Health Connect)
+          - **iPhone / iOS (IPA):** \`BMCFatigueSync.ipa\` (iOS 16+ dengan Apple Health / HealthKit, unsigned untuk sideload via AltStore / Sideloadly / TrollStore / Enterprise signing)"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/BMCFatigueSync.apk release-assets/BMCFatigueSync.ipa --clobber
+          else
+            gh release create "$TAG" release-assets/BMCFatigueSync.apk release-assets/BMCFatigueSync.ipa \
+              --title "BMC Fatigue Sync v1.3.0 (Android & iOS)" \
+              --notes "$NOTES"
+          fi

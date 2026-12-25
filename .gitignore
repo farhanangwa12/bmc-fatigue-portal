@@ -1,0 +1,29 @@
+# Local config & secrets
+web/app/config/db.php
+web/app/config/turnstile.php
+
+# Uploaded user files & local binaries
+web/app/uploads/Sleep_Records/*
+!web/app/uploads/.gitkeep
+web/public/downloads/*.apk
+web/public/downloads/*.ipa
+
+# Android build artifacts
+android_fatigue_sync/.gradle/
+android_fatigue_sync/.idea/
+android_fatigue_sync/local.properties
+android_fatigue_sync/build/
+android_fatigue_sync/app/build/
+android_fatigue_sync/*.iml
+
+# iOS / Xcode build artifacts
+ios_fatigue_sync/build/
+ios_fatigue_sync/*.xcodeproj/
+ios_fatigue_sync/DerivedData/
+*.ipa
+*.xcarchive
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
