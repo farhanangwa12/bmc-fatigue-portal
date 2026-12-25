@@ -114,10 +114,10 @@ jobs:
           - **Android (APK):** \`BMCFatigueSync.apk\` (Android 8+ dengan Google Health Connect)
           - **iPhone / iOS (IPA):** \`BMCFatigueSync.ipa\` (iOS 16+ dengan Apple Health / HealthKit, unsigned untuk sideload via AltStore / Sideloadly / TrollStore / Enterprise signing)"
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/BMCFatigueSync.apk release-assets/BMCFatigueSync.ipa --clobber
+          if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" -R "${{ github.repository }}" release-assets/BMCFatigueSync.apk release-assets/BMCFatigueSync.ipa --clobber
           else
-            gh release create "$TAG" release-assets/BMCFatigueSync.apk release-assets/BMCFatigueSync.ipa \
+            gh release create "$TAG" -R "${{ github.repository }}" release-assets/BMCFatigueSync.apk release-assets/BMCFatigueSync.ipa \
               --title "BMC Fatigue Sync v1.3.0 (Android & iOS)" \
               --notes "$NOTES"
           fi
